@@ -251,6 +251,10 @@ table th{position:sticky;top:0;z-index:1}
 @media(max-width:760px){.brand61-logo img{height:32px;max-width:116px}}
 .t60-chk{display:flex!important;justify-content:flex-start!important;align-items:flex-start!important;gap:10px!important;text-align:left}
 .t60-chk input[type=checkbox]{width:20px!important;height:20px!important;min-width:20px;flex:none!important;margin:2px 0 0!important}
+.cd61-ret{color:#b45309!important}
+.ret61{border-left:5px solid #e84e0f!important;background:#fff7f2!important;margin-bottom:14px}.ret61 h3{margin:0 0 8px;color:#c2410c}
+.ret61-i{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f5dccd}
+@media(max-width:760px){.ret61-i{flex-direction:column;align-items:stretch}}
 </style>
 </head>
 <body class="auth-locked"><style>body.auth-locked>header,body.auth-locked>nav,body.auth-locked>main,body.auth-locked>section,body.auth-locked>#orderModal{display:none!important}#loginGate{position:fixed;inset:0;z-index:99999;background:#eef3f7;display:flex;align-items:center;justify-content:center;padding:20px}.login-card{width:min(440px,94vw);background:#fff;border:1px solid #cbd8e3;border-radius:16px;padding:28px;box-shadow:0 18px 60px rgba(20,48,72,.18)}.login-card input{width:100%;margin:5px 0 14px}.login-msg{min-height:38px;margin-top:10px;font-weight:700}.login-msg.error{color:#a12828}.login-msg.warn{color:#9a6500}#sessionBar{background:#123f63;color:#fff;padding:7px 16px;text-align:right;font-size:12px}
@@ -3317,7 +3321,7 @@ function embOf(o){return o._emb||EMB59.get(o._cloud_id)||null}
 /* 0 por aprobar · 1 con el transportista · 2 en revisión · 3 liberado · 4 XML/CP · 5 entregada · 6 pagada */
 function stageOf(o){if(o.liberadoPago)return 6;if(o.entregaConfirmada)return 5;if(o.documentosValidados)return 4;if(o.firmaAutoriza)return 3;const e=embOf(o),k=e&&e.estado;if(k==='ENVIADO')return 2;if(k==='EN_CAPTURA'||k==='DEVUELTO'||k==='LIBERADO')return 1;return 0}
 const STAGE_NAMES=['Por aprobar (Coordinador)','Con el transportista (captura)','En revisión del Coordinador','Liberado / autorizado (falta XML)','XML/CP validado (falta entrega)','Entregada (falta autorizar pago)','Liberada a pago'];
-function stageLabel(o,st){const e=embOf(o);if(st===0&&e&&e.estado==='RECHAZADO')return 'Rechazada por el Coordinador';if(st===1&&e&&e.estado==='DEVUELTO')return 'Devuelto al transportista';return STAGE_NAMES[st]}
+function stageLabel(o,st){const e=embOf(o);if(st===0&&e&&e.estado==='RECHAZADO')return 'Regresada al comprador para corregir';if(st===1&&e&&e.estado==='DEVUELTO')return 'Devuelto al transportista';return STAGE_NAMES[st]}
 function dueOf(item,o,st){
  if(item.sec==='S')return true;
  if(item.id==='A1')return true;
@@ -3506,7 +3510,7 @@ window.H60={E,M,KG,D,routeOf:o=>routeOf(o),coordRows:()=>coordRows(),upload:(...
 
 const FILES={CONTRATO_SANVER:'Contrato SANVER',CP_XML:'Carta Porte · XML',CP_PDF:'Carta Porte · PDF',POLIZA:'Póliza de carga (PDF)',LICENCIA:'Licencia del operador',FOTO:'Fotos de la carga y estiba',REMISION:'Remisiones firmadas por el operador'};
 const MULTI=new Set(['FOTO','REMISION']);
-const EST={POR_APROBAR:'Por aprobar',RECHAZADO:'Rechazada por el Coordinador',EN_CAPTURA:'En captura del transportista',ENVIADO:'Enviado a revisión',DEVUELTO:'Devuelto para corregir',LIBERADO:'Liberado'};
+const EST={POR_APROBAR:'Por aprobar',RECHAZADO:'Regresada al comprador',EN_CAPTURA:'En captura del transportista',ENVIADO:'Enviado a revisión',DEVUELTO:'Devuelto para corregir',LIBERADO:'Liberado'};
 window.EST60=EST;
 const REQUIRED=[['unidad.placas','Placas del tracto'],['operador.nombre','Nombre del operador'],['operador.licencia','Número de licencia'],['operador.licenciaVigencia','Vigencia de la licencia'],['gps.enlace','Enlace de rastreo GPS'],['poliza.aseguradora','Aseguradora'],['poliza.numero','Número de póliza'],['poliza.vigencia','Vigencia de la póliza'],['poliza.sumaAsegurada','Suma asegurada']];
 
@@ -3776,14 +3780,14 @@ function coordHTML(){
  const q=CF.q.trim().toLowerCase();if(q)rows=rows.filter(r=>[r.o.folio,r.o.fletera,r.o.solicitadoPor,(r.o.remisiones||[]).join(' '),routeOf(r.o)].join(' ').toLowerCase().includes(q));
  rows.sort((a,b)=>String(a.o.fechaServicio||'').localeCompare(String(b.o.fechaServicio||'')));
  const buyers=[...new Set(all.map(r=>r.o.solicitadoPor).filter(Boolean))].sort(),fleets=[...new Set(all.map(r=>r.o.fletera).filter(Boolean))].sort();
- const tabs=[['aprobar','Por aprobar'],['revision','Por revisar y liberar'],['transportista','Con el transportista'],['devueltos','Devueltos'],['rechazados','Rechazadas'],['liberados','Liberados (7 días)']];
+ const tabs=[['aprobar','Por aprobar'],['revision','Por revisar y liberar'],['transportista','Con el transportista'],['devueltos','Devueltos'],['rechazados','Regresadas al comprador'],['liberados','Liberados (7 días)']];
  return `<div class="card"><h2>Coordinación de transporte</h2><div class="notice"><b>1.</b> El comprador crea la solicitud → <b>2.</b> el Coordinador la <b>aprueba</b> (contrato y rentabilidad) y se notifica al transportista → <b>3.</b> el transportista carga su información → <b>4.</b> el Coordinador revisa el checklist y <b>libera el embarque</b>.</div>
  <div class="t60-ph" style="margin:6px 0"><span></span><span><button class="btn btn-light" onclick="openContracts61()">Contratos de fleteras</button> <button class="btn btn-light" onclick="openGuidelines61()">Lineamientos de rentabilidad</button></span></div>
  <div class="t60-tabs">${tabs.map(([k,t])=>`<button class="${CF.estado===k?'on':''}" onclick="coordFilter60('estado','${k}')">${t} <b>${k==='liberados'?all.filter(r=>r.k==='liberados'&&Date.parse(r.o.fechaAutorizacion||0)>=weekAgo).length:cnt(k)}</b></button>`).join('')}</div>
  <div class="ck59-filters"><label>Comprador<select onchange="coordFilter60('comprador',this.value)"><option value="">Todos</option>${buyers.map(b=>`<option ${b===CF.comprador?'selected':''}>${E(b)}</option>`).join('')}</select></label><label>Fletera<select onchange="coordFilter60('fletera',this.value)"><option value="">Todas</option>${fleets.map(b=>`<option ${b===CF.fletera?'selected':''}>${E(b)}</option>`).join('')}</select></label><label>Antigüedad<select onchange="coordFilter60('antig',this.value)">${[['','Todas'],['7','Más de 7 días'],['30','Más de 30 días'],['60','Más de 60 días'],['90','Más de 90 días']].map(([v,t])=>`<option value="${v}" ${String(CF.antig||'')===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="ck59-q">Buscar<input type="search" value="${E(CF.q)}" placeholder="Folio, remisión, ruta…" oninput="coordSearch60(this.value)"></label></div>
  <div class="cd61-bar">${canCancel61()?`<label class="t60-chk"><input type="checkbox" onchange="selAll61(this.checked)"> Seleccionar todas</label><button class="btn btn-danger" onclick="cancelSelected61()">🗑 Cancelar seleccionadas <span id="cd61n"></span></button>`:''}<span class="small">${rows.length} folio(s)</span></div>
  <div class="table-wrap"><table class="ck59-btable cd61" data-excel-filters49="1"><thead><tr>${canCancel61()?'<th></th>':''}<th>Folio</th><th>Días</th><th>Fecha requerida</th><th>Comprador</th><th>Fletera</th><th>Ruta</th><th>Transportista</th><th>Checklist</th><th>Críticos</th><th></th></tr></thead><tbody>
- ${rows.map(r=>{const age=ageOf61(r.o);return `<tr class="${age>30?'cd61-old':''}">${canCancel61()?`<td data-l="">${r.o.liberadoPago?'':`<input type="checkbox" class="cd61-sel" value="${E(r.o.folio)}" onchange="countSel61()">`}</td>`:''}<td data-l="Folio"><b>${E(r.o.folio)}</b></td><td data-l="Días"><b class="${age>30?'ck59-days':''}">${age}</b></td><td data-l="Fecha requerida">${E(D(r.o.fechaServicio))}</td><td data-l="Comprador">${E(r.o.solicitadoPor)}</td><td data-l="Fletera">${E(r.o.fletera)}</td><td data-l="Ruta" class="small">${E(routeOf(r.o))}</td><td data-l="Transportista">${r.emb?E(EST[r.emb.estado]||r.emb.estado)+(r.emb.enviado_at?'<div class="small">'+E(D(r.emb.enviado_at))+'</div>':''):'<span class="small">Sin información</span>'}</td><td data-l="Checklist">${r.ev&&typeof chip59==='function'?chip59(r.ev):''}</td><td data-l="Críticos">${r.ev?(r.ev.critOpen.length||'✅'):''}</td><td data-l="" class="cd61-act"><button class="btn btn-primary" onclick="openReview60('${E(r.o.folio)}')">${r.k==='aprobar'&&canCoord60()?'Aprobar o rechazar':r.k==='revision'&&canCoord60()?'Revisar y liberar':'Ver expediente'}</button>${canCancel61()&&!r.o.liberadoPago?` <button class="btn btn-light cd61-x" onclick="cancelMany61(['${E(r.o.folio)}'])" title="Cancelar solicitud">Cancelar</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="11">No hay folios en esta lista.</td></tr>'}
+ ${rows.map(r=>{const age=ageOf61(r.o);return `<tr class="${age>30?'cd61-old':''}">${canCancel61()?`<td data-l="">${r.o.liberadoPago?'':`<input type="checkbox" class="cd61-sel" value="${E(r.o.folio)}" onchange="countSel61()">`}</td>`:''}<td data-l="Folio"><b>${E(r.o.folio)}</b></td><td data-l="Días"><b class="${age>30?'ck59-days':''}">${age}</b></td><td data-l="Fecha requerida">${E(D(r.o.fechaServicio))}</td><td data-l="Comprador">${E(r.o.solicitadoPor)}</td><td data-l="Fletera">${E(r.o.fletera)}</td><td data-l="Ruta" class="small">${E(routeOf(r.o))}</td><td data-l="Transportista">${r.emb?E(EST[r.emb.estado]||r.emb.estado)+(r.emb.enviado_at?'<div class="small">'+E(D(r.emb.enviado_at))+'</div>':''):'<span class="small">Sin información</span>'}</td><td data-l="Checklist">${r.ev&&typeof chip59==='function'?chip59(r.ev):''}</td><td data-l="Críticos">${r.ev?(r.ev.critOpen.length||'✅'):''}</td><td data-l="" class="cd61-act"><button class="btn btn-primary" onclick="openReview60('${E(r.o.folio)}')">${r.k==='aprobar'&&canCoord60()?'Aprobar o rechazar':r.k==='revision'&&canCoord60()?'Revisar y liberar':'Ver expediente'}</button>${canCoord60()&&!r.o.firmaAutoriza&&r.k!=='rechazados'?` <button class="btn btn-light cd61-ret" onclick="returnToBuyer61('${E(r.o.folio)}')" title="Regresar al comprador para corregir">↩ Regresar</button>`:''}${canCancel61()&&!r.o.liberadoPago?` <button class="btn btn-light cd61-x" onclick="cancelMany61(['${E(r.o.folio)}'])" title="Cancelar solicitud">Cancelar</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="11">No hay folios en esta lista.</td></tr>'}
  </tbody></table></div></div>`;
 }
 function renderCoord60(){const s=document.getElementById('coordinacion');if(!s)return;const ae=document.activeElement;if(s.contains(ae)&&ae.tagName==='INPUT'&&['search','text'].includes(ae.type))return;s.innerHTML=coordHTML()}
@@ -3821,7 +3825,7 @@ window.openReview60=async function(folio,captura){
  ${canDecide?`<div class="t60-card rv60-decision"><h4>Decisión del Coordinador de Transporte</h4>
   ${crit?`<div class="ck59-res warn">Faltan ${crit} punto(s) crítico(s) (A, B o D). Solo se puede liberar con excepción autorizada por escrito por la Gerencia de Compras.</div><label class="t60-chk"><input type="checkbox" id="rv60Exc"> Excepción autorizada por escrito por la Gerencia de Compras</label>`:'<div class="ck59-res ok">Puntos críticos completos.</div>'}
   <label class="t60-f"><span>Nota (obligatoria para devolver o con excepción)</span><textarea id="rv60Nota" rows="2" placeholder="Qué debe corregir el transportista, o motivo y quién autorizó la excepción"></textarea></label>
-  <div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="release60('${E(o.folio)}')">✅ Autorizar y liberar embarque</button><button class="btn btn-danger" onclick="returnTrip60('${E(o.folio)}')">↩️ Devolver al transportista</button></div></div>`
+  <div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="release60('${E(o.folio)}')">✅ Autorizar y liberar embarque</button><button class="btn btn-danger" onclick="returnTrip60('${E(o.folio)}')">↩️ Devolver al transportista</button><button class="btn btn-light" onclick="returnToBuyer61('${E(o.folio)}',(document.getElementById('rv60Nota')||{}).value||null)">↩ Regresar al comprador</button></div></div>`
  :auth?`<div class="ck59-res ok">Embarque liberado por ${E(o.autorizadoPor)}${o.fechaAutorizacion?' el '+E(D(o.fechaAutorizacion)):''}.</div>`:canCoord60()?'':'<div class="small t60-muted">La autorización y liberación la realiza el Coordinador de Transporte.</div>'}`;
  if(captura&&canCapture)openForm(o,emb,'interno','rv60Form');
 };
@@ -4006,7 +4010,7 @@ window.openApproval61=async function(folio){
  const approved=e&&['EN_CAPTURA','ENVIADO','DEVUELTO','LIBERADO'].includes(e.estado);
  const ap=(e&&e.aprobacion)||{};
  box.innerHTML=`<h2>Solicitud de servicio · ${E(o.folio)}</h2>${typeof steps60==='function'?steps60(o,e):''}
- ${e&&e.estado==='RECHAZADO'?`<div class="t60-dev">Rechazada por el Coordinador: ${E(e.nota_aprobacion||'')}</div>`:''}
+ ${e&&e.estado==='RECHAZADO'?`<div class="t60-dev">↩ Regresada al comprador para corregir: ${E(e.nota_aprobacion||'')}</div>`:''}
  ${approved?`<div class="ck59-res ok">Aprobada${e.aprobado_at?' el '+E(D(e.aprobado_at)):''}${e.nota_aprobacion?' · '+E(e.nota_aprobacion):''}. ${e.estado==='EN_CAPTURA'?'El transportista está cargando su información.':''}</div>`:''}
  <div class="t60-kv"><div><span>Comprador</span><b>${E(o.solicitadoPor)}</b></div><div><span>Fletera</span><b>${E(o.razonFletera||o.fletera)}</b></div><div><span>Tipo de servicio</span><b>${E(o.tipoServicio||'—')}</b></div><div><span>Ruta</span><b>${E(routeOf(o))}</b></div><div><span>Fecha requerida</span><b>${E(D(o.fechaServicio))}</b></div><div><span>Unidad</span><b>${E(o.unidad||'—')}</b></div><div><span>Remisiones / OC</span><b>${E((o.remisiones||[]).join(', ')||'—')}</b></div><div><span>Total del flete</span><b>${M(o.total)}</b></div></div>
  <div class="t60-grid2">
@@ -4029,10 +4033,10 @@ window.openApproval61=async function(folio){
   </div>
  </div>
  ${decide?`<div class="t60-card rv60-decision"><h4>Decisión del Coordinador</h4>
-  <label class="t60-f"><span>Nota${r.state==='excede'?' (obligatoria: justifica por qué se aprueba fuera de lineamiento)':' (obligatoria para rechazar)'}</span><textarea id="ap61Nota" rows="2"></textarea></label>
-  <div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="approve61('${E(o.folio)}')">✅ Aprobar y enviar al transportista</button><button class="btn btn-danger" onclick="reject61('${E(o.folio)}')">✖ Rechazar solicitud</button></div></div>`
+  <label class="t60-f"><span>Nota${r.state==='excede'?' (obligatoria: justifica por qué se aprueba fuera de lineamiento)':' (obligatoria para regresar al comprador)'}</span><textarea id="ap61Nota" rows="2"></textarea></label>
+  <div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="approve61('${E(o.folio)}')">✅ Aprobar y enviar al transportista</button><button class="btn btn-danger" onclick="reject61('${E(o.folio)}')">↩ Regresar al comprador</button></div></div>`
  :approved?`<div class="actions" style="justify-content:flex-start"><button class="btn btn-light" onclick="notify61('${E(o.folio)}')">✉️ Volver a avisar al transportista</button><button class="btn btn-light" onclick="closeApproval61();openReview60('${E(o.folio)}',false,true)">Ver expediente del embarque</button></div>`
- :e&&e.estado==='RECHAZADO'&&mine?`<div class="t60-card"><h4>Corregir y reenviar</h4><div class="small">Corrige la OC (tarifa, fletera, ruta o datos) desde el Histórico y después reenvíala a aprobación.</div><label class="t60-f"><span>Comentario para el Coordinador</span><textarea id="ap61Nota" rows="2"></textarea></label><div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="resubmit61('${E(o.folio)}')">Reenviar a aprobación</button></div></div>`
+ :e&&e.estado==='RECHAZADO'&&mine?`<div class="t60-card"><h4>Corregir y reenviar</h4><div class="small">Corrige la OC desde el Histórico (botón Editar: tarifa, fletera, ruta, mercancía o datos) y después reenvíala a aprobación.</div><div class="actions" style="justify-content:flex-start"><button class="btn btn-light" onclick="closeApproval61();editByFolio61('${E(o.folio)}')">✏️ Editar la OC</button></div><label class="t60-f"><span>Comentario para el Coordinador</span><textarea id="ap61Nota" rows="2"></textarea></label><div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="resubmit61('${E(o.folio)}')">Reenviar a aprobación</button></div></div>`
  :`<div class="small t60-muted">${canCoord()?'':'La aprobación la realiza el Coordinador de Transporte.'}</div>`}`;
 };
 function contractForm(f){return `<div class="t60-fs" id="ap61CF" data-id="${E(f.id)}"><label class="t60-f"><span>No. de contrato</span><input id="ap61CNum" value="${E(f.contrato_numero||'')}"></label><label class="t60-f"><span>Vigencia (vence)</span><input id="ap61CVig" type="date" value="${E(f.contrato_vigencia||'')}"></label><label class="t60-f"><span>PDF del contrato</span><input id="ap61CFile" type="file" accept=".pdf,image/*"></label><label class="t60-f"><span>Correo de la fletera</span><input id="ap61CMail" type="email" value="${E(f.correo||'')}"></label><label class="t60-f"><span>WhatsApp (10 dígitos)</span><input id="ap61CWa" type="tel" value="${E(f.whatsapp||f.telefono||'')}"></label></div><button class="btn btn-light" onclick="saveContract61(this)">Guardar contrato</button>`}
@@ -4073,16 +4077,24 @@ window.approve61=async function(folio){
  await openApproval61(folio);
  notify61(folio,'Solicitud aprobada. Ahora avisa al transportista:'+copyMsg);
 };
-window.reject61=async function(folio){
+/* Regresar el folio al comprador (en cualquier etapa antes de liberar) para que corrija errores o diferencias */
+window.returnToBuyer61=async function(folio,nota){
  const o=orders.find(x=>x.folio===folio),u=me();if(!o||!u)return;
- const nota=(document.getElementById('ap61Nota')||{}).value?.trim()||'';if(!nota)return alert('Escribe el motivo del rechazo para el comprador.');
- if(!confirm('¿Rechazar la solicitud '+folio+'? Regresará al comprador para corregirla.'))return;
- const x=await supa.from('embarques_transportista').upsert({orden_id:o._cloud_id,estado:'RECHAZADO',nota_aprobacion:nota,aprobado_por:null,aprobado_at:null,revisado_por:u.id,revisado_at:new Date().toISOString(),...(emb(o)?{}:{datos:{},archivos:[]})},{onConflict:'orden_id'});
- if(x.error)return alert('No se pudo rechazar: '+x.error.message);
- await supa.from('bitacora').insert({usuario_id:u.id,accion:'SOLICITUD RECHAZADA POR COORDINADOR',modulo:'ORDEN',registro_id:folio,detalle:{nota}});
+ if(!canCoord())return alert('Solo el Coordinador de Transporte puede regresar folios al comprador.');
+ if(o.firmaAutoriza)return alert('El embarque ya fue liberado; ya no se puede regresar al comprador. Si hay un error, cancela o corrige con el comprador.');
+ if(o.estatus==='CANCELADO')return;
+ if(nota==null){nota=prompt('Regresar el folio '+folio+' al comprador ('+(o.solicitadoPor||'')+')\n\n¿Qué error o diferencia debe corregir? (obligatorio)');if(nota===null)return}
+ nota=String(nota||'').trim();if(nota.length<5)return alert('Escribe qué debe corregir el comprador (al menos 5 caracteres).');
+ const prev=emb(o);
+ if(!confirm('¿Regresar el folio '+folio+' al comprador para corregirlo?\n\nMotivo: '+nota+(prev&&['EN_CAPTURA','ENVIADO','DEVUELTO'].includes(prev.estado)?'\n\nEl transportista dejará de verlo hasta que el comprador lo reenvíe y se apruebe otra vez. Lo que ya cargó se conserva.':'')))return;
+ const x=await supa.from('embarques_transportista').upsert({orden_id:o._cloud_id,estado:'RECHAZADO',nota_aprobacion:nota,revisado_por:u.id,revisado_at:new Date().toISOString(),...(prev?{}:{datos:{},archivos:[]})},{onConflict:'orden_id'});
+ if(x.error)return alert('No se pudo regresar al comprador: '+x.error.message);
+ await supa.from('bitacora').insert({usuario_id:u.id,accion:'REGRESADA AL COMPRADOR',modulo:'ORDEN',registro_id:folio,detalle:{nota,estado_anterior:prev?prev.estado:'POR_APROBAR'}});
  if(typeof loadCloudData==='function')await loadCloudData();if(typeof reloadDocs59==='function')await reloadDocs59();
- if(typeof renderCoord60==='function')renderCoord60();closeApproval61();alert('Solicitud '+folio+' rechazada. El comprador verá el motivo.');
+ if(typeof renderCoord60==='function')renderCoord60();closeApproval61();if(typeof closeReview60==='function')closeReview60();
+ alert('Folio '+folio+' regresado a '+(o.solicitadoPor||'el comprador')+'. Recibirá el aviso con el motivo.');
 };
+window.reject61=function(folio){const n=(document.getElementById('ap61Nota')||{}).value?.trim()||'';if(!n)return alert('Escribe en la nota qué debe corregir el comprador.');return returnToBuyer61(folio,n)};
 window.resubmit61=async function(folio){
  const o=orders.find(x=>x.folio===folio),u=me();if(!o||!u)return;
  const nota=(document.getElementById('ap61Nota')||{}).value?.trim()||'';
@@ -4165,7 +4177,15 @@ window.saveGuidelines61=async function(){
 if(typeof window.openReview60==='function'){const base=window.openReview60;window.openReview60=function(folio,captura,force){const o=(typeof orders!=='undefined'?orders:[]).find(x=>x.folio===folio);const e=o&&emb(o);if(o&&!force&&!o.firmaAutoriza&&(!e||['POR_APROBAR','RECHAZADO'].includes(e.estado)))return openApproval61(folio);return base(folio,captura)}}
 if(typeof signatureHTML==='function'){const base=signatureHTML;signatureHTML=function(o){let h=base.apply(this,arguments);const e=o&&emb(o);if(o&&!o.firmaAutoriza&&(!e||['POR_APROBAR','RECHAZADO'].includes(e.estado)))h=h.replace(/(<div class="auth-actions no-print"><button[^>]*>)[^<]*(<\/button>)/,`$1${canCoord()?'Aprobar o rechazar solicitud':'Ver estado de la solicitud'}$2`);return h}}
 if(typeof canCancelOrder==='function'){const base=canCancelOrder;canCancelOrder=function(o){return base.apply(this,arguments)||(canCoord()&&!!o&&o.estatus!=='CANCELADO'&&!o.liberadoPago)}}
-const boot=()=>{if(typeof current24==='function'&&current24()&&!(typeof isTransp60==='function'&&isTransp60()))loadRefs(false).catch(()=>{})};
+window.editByFolio61=function(folio){const i=(typeof orders!=='undefined'?orders:[]).findIndex(o=>o.folio===folio);if(i<0)return;if(typeof editOrder==='function')return editOrder(folio);if(typeof editByFolio==='function')return editByFolio(folio);go('historico');setTimeout(()=>{const t=document.getElementById('historico');if(t)t.scrollIntoView()},300)};
+/* Aviso en Inicio para el comprador: folios que le regresaron para corregir */
+function returnedBanner(){const u=me(),sec=document.getElementById('inicio');if(!u||!sec||typeof orders==='undefined')return;
+ const xs=orders.filter(o=>o.usuarioSolicitaId===u.id&&o.estatus!=='CANCELADO'&&!o.firmaAutoriza&&(emb(o)||{}).estado==='RECHAZADO');
+ let el=document.getElementById('ret61');if(!xs.length){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='ret61';el.className='card ret61';sec.prepend(el)}
+ el.innerHTML=`<h3>↩ Tienes ${xs.length} folio(s) regresado(s) para corregir</h3>${xs.map(o=>`<div class="ret61-i"><div><b>${E(o.folio)}</b> · ${E(o.fletera||'')}<div class="small">${E((emb(o)||{}).nota_aprobacion||'')}</div></div><button class="btn btn-primary" onclick="openApproval61('${E(o.folio)}')">Ver y corregir</button></div>`).join('')}`;
+}
+const boot=()=>{try{returnedBanner()}catch(e){}if(typeof current24==='function'&&current24()&&!(typeof isTransp60==='function'&&isTransp60()))loadRefs(false).catch(()=>{})};
 if(typeof refreshKpis==='function'){const base=refreshKpis;refreshKpis=function(){const r=base.apply(this,arguments);boot();return r}}
 })();
 
@@ -4261,6 +4281,7 @@ const RULES=[
  {acc:'TRANSPORTISTA: ENVIÓ A REVISIÓN',coord:true,owner:true,t:'Transportista envió su información'},
  {acc:'SOLICITUD APROBADA POR COORDINADOR',owner:true,t:'Tu solicitud fue aprobada'},
  {acc:'SOLICITUD RECHAZADA POR COORDINADOR',owner:true,t:'Tu solicitud fue rechazada'},
+ {acc:'REGRESADA AL COMPRADOR',owner:true,t:'Te regresaron un folio para corregir'},
  {acc:'AUTORIZADA',owner:true,t:'Embarque liberado'},
  {acc:'DEVUELTO AL TRANSPORTISTA',owner:true,t:'Embarque devuelto al transportista'},
  {acc:'XML + CARTA PORTE VALIDADOS',owner:true,t:'Carta Porte validada'},

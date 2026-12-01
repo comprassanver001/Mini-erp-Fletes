@@ -1721,6 +1721,7 @@ async function saveUserV24(){
  if(!email.includes('@'))return alert('Captura un correo válido.');
  if(EDIT_USER24){
    let existing=CLOUD_PROFILES.find(x=>x.id===EDIT_USER24)||{},roles=String(existing.rol||'usuario').split('|').map(x=>x.trim()).filter(x=>x&&x!=='compra_cemento');if(cementAllowed)roles.push('compra_cemento');let nextRole=[...new Set(roles)].join('|')||'usuario';
+   if(String(existing.email||'').toLowerCase()!==String(email).toLowerCase()){let d=await supa.rpc('acceso_disponible',{p_usuario:l,p_email:email});if(!d.error&&d.data&&d.data.ok===false)return alert(d.data.mensaje+' Un correo solo puede usarse para una cuenta.');if(!confirm('Cambiar aquí el correo solo actualiza el registro del portal; la persona sigue entrando con su usuario y su contraseña de siempre. ¿Guardar el cambio?'))return}
    let up=await supa.from('perfiles').update({nombre_completo:n,puesto:p,usuario:l,email,autorizador_id:a,rol:nextRole}).eq('id',EDIT_USER24);
    if(up.error)return alert('No se pudo actualizar el usuario: '+up.error.message);
    let pp=await supa.from('permisos_usuario').upsert({usuario_id:EDIT_USER24,...perms},{onConflict:'usuario_id'});
@@ -1729,6 +1730,7 @@ async function saveUserV24(){
  }else{
    const prev=EDIT_PENDING24?(CLOUD_PENDING||[]).find(x=>x.id===EDIT_PENDING24):null,roles=String(prev?.rol||'usuario').split('|').map(x=>x.trim()).filter(x=>x&&x!=='compra_cemento');if(cementAllowed||perms.administrar_usuarios)roles.push('compra_cemento');const rolAcc=[...new Set(roles)].join('|')||'usuario';
    const rowAcc={email,nombre_completo:n,puesto:p,usuario:l,autorizador_id:a,...perms,rol:rolAcc,activo:true,consumido:false};
+   {let d=await supa.rpc('acceso_disponible',{p_usuario:l,p_email:email,p_excluir:EDIT_PENDING24||null});if(!d.error&&d.data&&d.data.ok===false)return alert(d.data.mensaje+' Un correo solo puede usarse para una cuenta: usa otro correo.');}
    let ins=EDIT_PENDING24?await supa.from('accesos_pendientes').update(rowAcc).eq('id',EDIT_PENDING24).select('id'):await supa.from('accesos_pendientes').upsert(rowAcc,{onConflict:'email'});
    if(ins.error&&/rol/.test(ins.error.message||'')){delete rowAcc.rol;ins=EDIT_PENDING24?await supa.from('accesos_pendientes').update(rowAcc).eq('id',EDIT_PENDING24).select('id'):await supa.from('accesos_pendientes').upsert(rowAcc,{onConflict:'email'})}
    if(ins.error)return alert('No se pudo guardar el acceso: '+ins.error.message);
@@ -1794,8 +1796,10 @@ async function registerCloud(){
    if(chk.error){out.textContent='No se pudo validar el acceso: '+chk.error.message;return}
    if(!chk.data?.valido){out.textContent=chk.data?.mensaje||'No existe un acceso pendiente con ese usuario y correo.';return}
    let x=await supa.auth.signUp({email,password,options:{data:{usuario}}});
+   if(!x.error&&x.data?.user&&Array.isArray(x.data.user.identities)&&!x.data.user.identities.length){out.textContent='El correo '+email+' ya fue asignado a otra cuenta. Un correo solo puede usarse una vez: pide al administrador que te asigne otro correo.';return}
    if(x.error){
-     if(/already|registered|exists/i.test(x.error.message||'')){
+     if(/database error saving new user/i.test(x.error.message||'')){out.textContent='El usuario '+usuario+' o el correo '+email+' ya están asignados a otra cuenta. Pide al administrador que lo revise.'}
+     else if(/already|registered|exists/i.test(x.error.message||'')){
        out.textContent='Ese correo ya tiene una cuenta. Cierra esta ventana e inicia sesión con tu usuario, o usa “Olvidé mi contraseña”.';
      }else out.textContent='No se pudo crear la cuenta: '+x.error.message;
      return;

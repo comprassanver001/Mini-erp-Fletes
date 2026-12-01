@@ -4035,7 +4035,7 @@ window.openApproval61=async function(folio){
  ${decide?`<div class="t60-card rv60-decision"><h4>Decisión del Coordinador</h4>
   <label class="t60-f"><span>Nota${r.state==='excede'?' (obligatoria: justifica por qué se aprueba fuera de lineamiento)':' (obligatoria para regresar al comprador)'}</span><textarea id="ap61Nota" rows="2"></textarea></label>
   <div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="approve61('${E(o.folio)}')">✅ Aprobar y enviar al transportista</button><button class="btn btn-danger" onclick="reject61('${E(o.folio)}')">↩ Regresar al comprador</button></div></div>`
- :approved?`<div class="actions" style="justify-content:flex-start"><button class="btn btn-light" onclick="notify61('${E(o.folio)}')">✉️ Volver a avisar al transportista</button><button class="btn btn-light" onclick="closeApproval61();openReview60('${E(o.folio)}',false,true)">Ver expediente del embarque</button></div>`
+ :approved?`<div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="printRequest61('${E(o.folio)}')">🖨 Imprimir solicitud de servicio</button><button class="btn btn-light" onclick="notify61('${E(o.folio)}')">✉️ Volver a avisar al transportista</button><button class="btn btn-light" onclick="closeApproval61();openReview60('${E(o.folio)}',false,true)">Ver expediente del embarque</button></div>`
  :e&&e.estado==='RECHAZADO'&&mine?`<div class="t60-card"><h4>Corregir y reenviar</h4><div class="small">Corrige la OC desde el Histórico (botón Editar: tarifa, fletera, ruta, mercancía o datos) y después reenvíala a aprobación.</div><div class="actions" style="justify-content:flex-start"><button class="btn btn-light" onclick="closeApproval61();editByFolio61('${E(o.folio)}')">✏️ Editar la OC</button></div><label class="t60-f"><span>Comentario para el Coordinador</span><textarea id="ap61Nota" rows="2"></textarea></label><div class="actions" style="justify-content:flex-start"><button class="btn btn-primary" onclick="resubmit61('${E(o.folio)}')">Reenviar a aprobación</button></div></div>`
  :`<div class="small t60-muted">${canCoord()?'':'La aprobación la realiza el Coordinador de Transporte.'}</div>`}`;
 };
@@ -4067,7 +4067,7 @@ window.approve61=async function(folio){
  let archivos=(prev.archivos||[]).filter(a=>a.tipo!=='CONTRATO_SANVER'),copyMsg='';
  if(f.contrato_archivo){const to=`embarques/${o._cloud_id}/CONTRATO_SANVER_${Date.now()}_${f.contrato_archivo.split('/').pop()}`;const c=await supa.storage.from(BUCKET).copy(f.contrato_archivo,to);if(c.error)copyMsg='\n\n⚠️ No se pudo adjuntar el PDF del contrato al viaje: '+c.error.message;else archivos=[{tipo:'CONTRATO_SANVER',path:to,nombre:'Contrato SANVER '+(f.contrato_numero||'')+'.pdf',at:now}].concat(archivos)}
  else copyMsg='\n\n⚠️ La fletera no tiene PDF del contrato; el transportista solo verá el número y la vigencia.';
- const aprobacion={contrato:{numero:f.contrato_numero,vigencia:f.contrato_vigencia,archivo:f.contrato_archivo||null},rentabilidad:{pct:r.m.pct,tope_pct:r.tp,costo_ton:r.m.ton,tope_ton:r.tt,estado:r.state,promedio_ruta_ton:r.hr.ton&&r.hr.ton.v,lineamiento:r.tipo,material:r.mat.key}};
+ const aprobacion={firma:{nombre:u.nombre,puesto:u.puesto||'Coordinador de Transporte',imagen:u.firma||null,fecha:now},contrato:{numero:f.contrato_numero,vigencia:f.contrato_vigencia,archivo:f.contrato_archivo||null},rentabilidad:{pct:r.m.pct,tope_pct:r.tp,costo_ton:r.m.ton,tope_ton:r.tt,estado:r.state,promedio_ruta_ton:r.hr.ton&&r.hr.ton.v,lineamiento:r.tipo,material:r.mat.key}};
  const row={orden_id:o._cloud_id,estado:'EN_CAPTURA',aprobado_por:u.id,aprobado_at:now,nota_aprobacion:nota||null,aprobacion,datos:Object.assign({},prev.datos||{},{contratoSanver:{numero:f.contrato_numero,vigencia:f.contrato_vigencia}}),archivos};
  const x=await supa.from('embarques_transportista').upsert(row,{onConflict:'orden_id'});
  if(x.error)return alert('No se pudo aprobar: '+x.error.message);
@@ -4124,7 +4124,7 @@ window.notify61=async function(folio,title){
  let m=document.getElementById('nt61Modal');if(!m){m=document.createElement('div');m.className='modal';m.id='nt61Modal';document.body.appendChild(m)}
  m.innerHTML=`<div class="modal-card" style="max-width:640px"><h2>Avisar al transportista · ${E(folio)}</h2>${title?`<div class="ck59-res ok" style="white-space:pre-line">${E(title)}</div>`:''}
  <div class="t60-kv"><div><span>Correo</span><b>${E(t.to||'Sin correo en el catálogo')}</b></div><div><span>WhatsApp</span><b>${E(t.phone||'Sin número en el catálogo')}</b></div></div>
- <div class="actions" style="justify-content:flex-start"><a class="btn btn-primary" id="nt61Mail" href="mailto:${encodeURIComponent(t.to)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}" onclick="logNotice61('${E(folio)}','correo')">✉️ Abrir correo nuevo</a><button class="btn btn-green" onclick="whatsapp61('${E(folio)}')">🟢 Copiar y abrir WhatsApp</button><button class="btn btn-light" onclick="copyMail61()">Copiar texto del correo</button></div>
+ <div class="actions" style="justify-content:flex-start"><a class="btn btn-primary" id="nt61Mail" href="mailto:${encodeURIComponent(t.to)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}" onclick="logNotice61('${E(folio)}','correo')">✉️ Abrir correo nuevo</a><button class="btn btn-green" onclick="whatsapp61('${E(folio)}')">🟢 Copiar y abrir WhatsApp</button><button class="btn btn-light" onclick="copyMail61()">Copiar texto del correo</button><button class="btn btn-light" onclick="printRequest61('${E(folio)}')">🖨 Imprimir / PDF</button></div><div class="small">Para mandar la solicitud firmada por correo: Imprimir → Guardar como PDF y adjúntala al correo.</div>
  <details><summary class="small">Ver mensaje</summary><pre class="nt61-pre">${E(t.body)}</pre></details>
  <div class="actions"><button class="btn btn-light" onclick="document.getElementById('nt61Modal').classList.remove('open')">Listo</button></div></div>`;
  m.classList.add('open');
@@ -4132,6 +4132,57 @@ window.notify61=async function(folio,title){
 window.whatsapp61=function(folio){const t=window.__notice61;if(!t)return;window.open('https://wa.me/'+(t.phone||'')+'?text='+encodeURIComponent(t.wa),'_blank','noopener');try{navigator.clipboard&&navigator.clipboard.writeText(t.wa).catch(()=>{})}catch(e){}logNotice61(folio,'whatsapp')};
 window.copyMail61=async function(){const t=window.__notice61;if(!t)return;try{await navigator.clipboard.writeText(t.subject+'\n\n'+t.body);alert('Texto del correo copiado.')}catch(e){prompt('Copia el texto:',t.body)}};
 window.logNotice61=function(folio,canal){const u=me();if(u)supa.from('bitacora').insert({usuario_id:u.id,accion:'AVISO AL TRANSPORTISTA ('+canal.toUpperCase()+')',modulo:'ORDEN',registro_id:folio,detalle:{canal}}).then(()=>{})};
+
+/* ---------- Solicitud de servicio imprimible (previa a la programación de la unidad) ---------- */
+function profileOf(id){return (typeof CLOUD_PROFILES!=='undefined'?CLOUD_PROFILES:[]).find(p=>p.id===id)||null}
+function sigBox(t,img,nombre,puesto,fecha,nota){return `<div class="sg"><div class="sgimg">${img?`<img src="${E(img)}" alt="firma">`:''}</div><div class="sgln"></div><b>${E(nombre||'')}</b><div>${E(puesto||'')}</div><div class="sgt">${E(t)}</div>${fecha?`<div class="sgf">${E(fecha)}</div>`:''}${nota?`<div class="sgn">${E(nota)}</div>`:''}</div>`}
+window.printRequest61=async function(folio){
+ const o=(typeof orders!=='undefined'?orders:[]).find(x=>x.folio===folio);if(!o)return;
+ await loadRefs(false);
+ const e=emb(o)||{},ap=e.aprobacion||{},approved=['EN_CAPTURA','ENVIADO','DEVUELTO','LIBERADO'].includes(e.estado)||!!o.firmaAutoriza;
+ if(!approved)return alert('La solicitud de servicio se imprime una vez que el Coordinador de Transporte la aprueba (contrato vigente y rentabilidad).');
+ const f=fleteraOf(o)||{},r=profitability(o),ct=ap.contrato||{numero:f.contrato_numero,vigencia:f.contrato_vigencia},rt=ap.rentabilidad||{};
+ const pr=profileOf(e.aprobado_por),fs=ap.firma||{nombre:pr&&pr.nombre_completo,puesto:pr&&pr.puesto,imagen:pr&&pr.firma_url,fecha:e.aprobado_at};
+ const logo=new URL((window.APP61&&APP61.logo)||'assets/logo-sanver.png',location.href).href;
+ const p=o.puntos||[],m=o.mercancias||[],kg=m.reduce((a,x)=>a+N(x.pesoKg),0);
+ const fmtD=v=>v?new Date(v).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+ const pct=rt.pct!=null?rt.pct:r.m.pct,ton=rt.costo_ton!=null?rt.costo_ton:r.m.ton,tp=rt.tope_pct!=null?rt.tope_pct:r.tp,tt=rt.tope_ton!=null?rt.tope_ton:r.tt;
+ const rentTxt=(rt.estado||r.state)==='excede'?'Aprobado fuera de lineamiento con justificación':(rt.estado||r.state)==='sin_tope'?'Sin tope configurado; revisado por el Coordinador':'Dentro de los lineamientos de SANVER';
+ const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Solicitud de servicio ${E(o.folio)}</title><style>
+ @page{size:letter;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#23272e;font-size:11px;margin:0}
+ .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e84e0f;padding-bottom:8px;margin-bottom:10px}.hd img{height:48px}.hd h1{font-size:17px;margin:0;text-align:right}.hd small{display:block;text-align:right;color:#555;font-size:11px}
+ .fol{font-size:20px;color:#e84e0f;font-weight:800;text-align:right}
+ h2{font-size:12px;background:#23272e;color:#fff;padding:4px 8px;margin:10px 0 0;border-radius:3px}
+ table{width:100%;border-collapse:collapse}td,th{border:1px solid #cfd4da;padding:4px 6px;vertical-align:top;text-align:left}th{background:#f1f3f5;font-size:10px}
+ .kv td:nth-child(odd){background:#f7f8fa;font-weight:700;width:16%}.num{text-align:right;white-space:nowrap}
+ .ok{color:#1d6b35;font-weight:700}.ap{border:2px solid #e84e0f;border-radius:6px;padding:8px;margin-top:10px}.ap h3{margin:0 0 6px;color:#c2410c;font-size:12px}
+ .sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.sg{text-align:center;font-size:10px}.sgimg{height:58px;display:flex;align-items:flex-end;justify-content:center}.sgimg img{max-height:56px;max-width:180px}.sgln{border-top:1px solid #23272e;margin:2px 10px 4px}.sgt{font-weight:700;color:#c2410c;margin-top:2px}.sgf,.sgn{color:#555}
+ .note{margin-top:10px;padding:6px 8px;background:#fff7f2;border-left:4px solid #e84e0f;font-size:10px}.ft{margin-top:8px;font-size:9px;color:#777;text-align:center}
+ </style></head><body>
+ <div class="hd"><img src="${E(logo)}" alt="Grupo SANVER" onerror="this.style.display='none'"><div><h1>SOLICITUD DE SERVICIO DE FLETE</h1><div class="fol">${E(o.folio)}</div><small>Emitida: ${E(fmtD(new Date()))}</small></div></div>
+ <table class="kv"><tr><td>Empresa</td><td>${E(o.empresa||'')}</td><td>RFC</td><td>${E(o.rfcReceptor||'')}</td></tr>
+ <tr><td>Transportista</td><td>${E(o.razonFletera||o.fletera||'')}</td><td>RFC transportista</td><td>${E(o.rfcFletera||'')}</td></tr>
+ <tr><td>Tipo de servicio</td><td>${E(o.tipoServicio||'')}</td><td>Unidad solicitada</td><td>${E(o.unidad||'')}</td></tr>
+ <tr><td>Fecha de solicitud</td><td>${E(D(o.fechaSolicitud))}</td><td>Fecha requerida</td><td>${E(D(o.fechaServicio))}</td></tr>
+ <tr><td>Remisiones / OC</td><td colspan="3">${E((o.remisiones||[]).join(', ')||'—')}</td></tr></table>
+ <h2>RUTA</h2><table><tr><th>#</th><th>Tipo</th><th>Lugar</th><th>Proveedor / cliente</th><th>Contacto</th><th>Referencias</th></tr>${p.map((x,i)=>`<tr><td>${i+1}</td><td>${E(x.tipo||'')}</td><td>${E(x.ubicacion||'')}</td><td>${E(x.proveedor||'')}</td><td>${E([x.contacto,x.telefono].filter(Boolean).join(' · '))}</td><td>${E(x.referencias||x.observaciones||'')}</td></tr>`).join('')}</table>
+ <h2>MERCANCÍA</h2><table><tr><th>Clave SAT</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th><th class="num">Peso (kg)</th></tr>${m.map(x=>`<tr><td>${E(x.clave||'')}</td><td>${E(x.descripcion||'')}</td><td class="num">${E(x.cantidad??'')}</td><td>${E(x.unidadCaptura||x.unidadSat||'')}</td><td class="num">${Math.round(N(x.pesoKg)).toLocaleString('es-MX')}</td></tr>`).join('')}<tr><td colspan="4" class="num"><b>Peso total</b></td><td class="num"><b>${Math.round(kg).toLocaleString('es-MX')}</b></td></tr></table>
+ <h2>IMPORTE DEL SERVICIO</h2><table class="kv"><tr><td>Subtotal</td><td class="num">${M(o.montoBase)}</td><td>IVA</td><td class="num">${M(o.iva)}</td></tr><tr><td>Retención</td><td class="num">${M(o.retencion)}</td><td>Total</td><td class="num"><b>${M(o.total)}</b></td></tr></table>
+ ${o.observaciones?`<h2>INSTRUCCIONES</h2><table><tr><td>${E(o.observaciones)}</td></tr></table>`:''}
+ <div class="ap"><h3>APROBACIÓN DEL COORDINADOR DE TRANSPORTE</h3><table class="kv">
+ <tr><td>Contrato SANVER</td><td>${E(ct.numero||'—')} · vigente hasta ${E(ct.vigencia||'—')} <span class="ok">✔ Confirmado vigente</span></td><td>Aprobada</td><td>${E(fmtD(e.aprobado_at))}</td></tr>
+ <tr><td>Rentabilidad</td><td colspan="3">Flete / valor de la mercancía: <b>${pct!=null?Number(pct).toFixed(2)+' %':'—'}</b>${tp!=null?' (tope '+Number(tp).toFixed(2)+' %)':''} · Costo por tonelada: <b>${ton!=null?M(ton):'—'}</b>${tt!=null?' (tope '+M(tt)+')':''}${rt.material||r.mat.key?' · Material: '+E(rt.material||r.mat.key):''} — <span class="ok">✔ ${E(rentTxt)}</span></td></tr>
+ ${e.nota_aprobacion?`<tr><td>Nota</td><td colspan="3">${E(e.nota_aprobacion)}</td></tr>`:''}</table></div>
+ <div class="sgs">${sigBox('SOLICITÓ',o.firmaSolicita,o.solicitadoPor,o.puestoSolicita||'Compras',D(o.fechaSolicitud))}${sigBox('APROBÓ · COORDINADOR DE TRANSPORTE',fs.imagen,fs.nombre,fs.puesto||'Coordinador de Transporte',fmtD(fs.fecha||e.aprobado_at),'Contrato vigente y servicio rentable')}${sigBox('ACEPTA EL SERVICIO · TRANSPORTISTA','',o.razonFletera||o.fletera,'Nombre y firma','','')}</div>
+ <div class="note">Esta solicitud se emite <b>antes de programar la unidad y la carga</b>. Los datos de la unidad, el operador, la póliza, las fotos, las remisiones y la Carta Porte los registra el transportista en <b>SANVER Embarques</b> (${E((window.APP61&&APP61.urlEmbarques)||'')}). <b>La unidad no puede salir sin la liberación del Coordinador de Transporte.</b></div>
+ <div class="ft">Grupo SANVER · Compras · Folio ${E(o.folio)}</div>
+ </body></html>`;
+ let fr=document.getElementById('pr61');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='pr61';fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+ const d=fr.contentWindow.document;d.open();d.write(html);d.close();
+ const go2=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(err){const w=window.open('','_blank');if(w){w.document.write(html);w.document.close();w.focus();w.print()}}};
+ const imgs=[...d.images];let left=imgs.length;if(!left)return setTimeout(go2,200);imgs.forEach(i=>{if(i.complete){if(--left===0)setTimeout(go2,200)}else{i.onload=i.onerror=()=>{if(--left===0)setTimeout(go2,200)}}});setTimeout(()=>{if(left>0){left=0;go2()}},3000);
+ const u=me();if(u)supa.from('bitacora').insert({usuario_id:u.id,accion:'SOLICITUD DE SERVICIO IMPRESA',modulo:'ORDEN',registro_id:folio,detalle:{}}).then(()=>{});
+};
 
 /* ---------- Contratos de fleteras ---------- */
 window.openContracts61=async function(){
@@ -4174,7 +4225,7 @@ window.saveGuidelines61=async function(){
 };
 
 /* ---------- Enganches ---------- */
-if(typeof window.openReview60==='function'){const base=window.openReview60;window.openReview60=function(folio,captura,force){const o=(typeof orders!=='undefined'?orders:[]).find(x=>x.folio===folio);const e=o&&emb(o);if(o&&!force&&!o.firmaAutoriza&&(!e||['POR_APROBAR','RECHAZADO'].includes(e.estado)))return openApproval61(folio);return base(folio,captura)}}
+if(typeof window.openReview60==='function'){const base=window.openReview60;window.openReview60=async function(folio,captura,force){const o=(typeof orders!=='undefined'?orders:[]).find(x=>x.folio===folio);const e=o&&emb(o);if(o&&!force&&!o.firmaAutoriza&&(!e||['POR_APROBAR','RECHAZADO'].includes(e.estado)))return openApproval61(folio);const r=await base(folio,captura);try{const h=document.querySelector('#rv60Content h2');if(h&&!document.getElementById('pr61btn'))h.insertAdjacentHTML('afterend',`<div class="no-print" id="pr61btn" style="margin:4px 0"><button class="btn btn-light" onclick="printRequest61('${E(folio)}')">🖨 Imprimir solicitud de servicio</button></div>`)}catch(err){}return r}}
 if(typeof signatureHTML==='function'){const base=signatureHTML;signatureHTML=function(o){let h=base.apply(this,arguments);const e=o&&emb(o);if(o&&!o.firmaAutoriza&&(!e||['POR_APROBAR','RECHAZADO'].includes(e.estado)))h=h.replace(/(<div class="auth-actions no-print"><button[^>]*>)[^<]*(<\/button>)/,`$1${canCoord()?'Aprobar o rechazar solicitud':'Ver estado de la solicitud'}$2`);return h}}
 if(typeof canCancelOrder==='function'){const base=canCancelOrder;canCancelOrder=function(o){return base.apply(this,arguments)||(canCoord()&&!!o&&o.estatus!=='CANCELADO'&&!o.liberadoPago)}}
 window.editByFolio61=function(folio){const i=(typeof orders!=='undefined'?orders:[]).findIndex(o=>o.folio===folio);if(i<0)return;if(typeof editOrder==='function')return editOrder(folio);if(typeof editByFolio==='function')return editByFolio(folio);go('historico');setTimeout(()=>{const t=document.getElementById('historico');if(t)t.scrollIntoView()},300)};

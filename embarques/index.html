@@ -3199,6 +3199,11 @@ const M=v=>typeof money==='function'?money(v):'$'+Number(v||0).toLocaleString('e
 const kg=v=>Number(v||0).toLocaleString('es-MX',{maximumFractionDigits:0})+' kg';
 const dOnly=v=>v?String(v).slice(0,10):'';
 const nrm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+/* Razón social comparable: sin acentos, puntuación ni tipo de sociedad (S.A. de C.V., S. de R.L., etc.) */
+function razonKey(v){return ' '+String(v||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim()+' '}
+function razonNorm(v){let s=razonKey(v);[' S A P I DE C V ',' SAPI DE CV ',' S DE R L DE C V ',' S DE RL DE CV ',' S A DE C V ',' SA DE CV ',' S C ',' SC ',' S A ',' SA ',' DE C V ',' DE CV '].forEach(x=>{s=s.split(x).join(' ')});return s.replace(/\s+/g,'')}
+function sameRazon(a,b){const x=razonNorm(a),y=razonNorm(b);return !!x&&!!y&&(x===y||(x.length>6&&y.length>6&&(x.includes(y)||y.includes(x))))}
+window.sameRazon61=sameRazon;
 const daysBetween=(a,b)=>Math.floor((b-a)/DAY);
 
 /* ---------- Documentos en la nube (XML/CP y evidencias) ---------- */
@@ -3288,6 +3293,15 @@ const ITEMS=[
    const vig=(c.op&&c.op.vigencia)||c.risk.licenciaVigencia||'';
    if(!vig)return R('PEND','Sin vigencia de licencia');
    return vig>=c.viaje?R('OK',c.operador+' · licencia vence '+vig):R('NO','Licencia vencida el '+vig)}},
+ {id:'B4',sec:'B',t:'Tarjetas de circulación del tracto y la plana a nombre de la razón social del contrato',manual:true,auto:(o,c)=>{
+   const U=c.E.unidad||{},rs=(c.E.contratoSanver||{}).razonSocial||o.razonFletera||o.fletera||'';
+   const tr=U.titularTracto,re=U.titularRemolque,needRem=!!(U.remolque||re||c.nFiles('TARJETA_REMOLQUE'));
+   if(!tr&&!c.nFiles('TARJETA_TRACTO'))return R('PEND','Faltan las tarjetas de circulación');
+   const bad=[];if(tr&&!sameRazon(tr,rs))bad.push('Tracto a nombre de '+tr);if(needRem&&re&&!sameRazon(re,rs))bad.push('Plana a nombre de '+re);
+   if(bad.length)return R('NO',bad.join(' · ')+' · contrato con '+rs);
+   const miss=[];if(!tr)miss.push('titular del tracto');if(!c.nFiles('TARJETA_TRACTO'))miss.push('tarjeta del tracto');if(needRem&&!re)miss.push('titular de la plana');if(needRem&&!c.nFiles('TARJETA_REMOLQUE'))miss.push('tarjeta de la plana');
+   if(miss.length)return R('PEND','Falta: '+miss.join(', '));
+   return R('OK','Tracto'+(needRem?' y plana':'')+' a nombre de '+rs)}},
  {id:'B3',sec:'B',t:'Enlace de rastreo GPS recibido y activo',manual:true,auto:(o,c)=>{const g=c.E.gps||{};if(g.enlace)return R('OK','Enlace GPS'+(g.proveedor?' · '+g.proveedor:'')+' recibido');return c.risk&&String(c.risk.gpsVerificado).toUpperCase()==='SI'?R('OK','GPS verificado en la OC'):null}},
  {id:'C1',sec:'C',t:'Factura o remisión valorizada de cada proveedor, con número de OC',auto:(o,c)=>(o.remisiones||[]).length&&c.valor>0?R('OK','Remisión '+(o.remisiones||[]).join(', ')+' · '+M(c.valor)):R('NO',!(o.remisiones||[]).length?'Sin remisión / factura capturada':'Sin valor de mercancía')},
  {id:'C2',sec:'C',t:'Bultos y peso registrados; peso total dentro del límite de la unidad',auto:(o,c)=>{
@@ -3508,11 +3522,11 @@ const isTransp60=()=>{const u=me();return !!u&&String(u.rol||'').toLowerCase().s
 window.canCoord60=canCoord60;window.isTransp60=isTransp60;
 window.H60={E,M,KG,D,routeOf:o=>routeOf(o),coordRows:()=>coordRows(),upload:(...a)=>upload60(...a)};
 
-const FILES={CONTRATO_SANVER:'Contrato SANVER',CP_XML:'Carta Porte · XML',CP_PDF:'Carta Porte · PDF',POLIZA:'Póliza de carga (PDF)',LICENCIA:'Licencia del operador',FOTO:'Fotos de la carga y estiba',REMISION:'Remisiones firmadas por el operador'};
+const FILES={CONTRATO_SANVER:'Contrato SANVER',CP_XML:'Carta Porte · XML',CP_PDF:'Carta Porte · PDF',POLIZA:'Póliza de carga (PDF)',LICENCIA:'Licencia del operador',TARJETA_TRACTO:'Tarjeta de circulación del tracto',TARJETA_REMOLQUE:'Tarjeta de circulación de la plana / remolque',FOTO:'Fotos de la carga y estiba',REMISION:'Remisiones firmadas por el operador'};
 const MULTI=new Set(['FOTO','REMISION']);
 const EST={POR_APROBAR:'Por aprobar',RECHAZADO:'Regresada al comprador',EN_CAPTURA:'En captura del transportista',ENVIADO:'Enviado a revisión',DEVUELTO:'Devuelto para corregir',LIBERADO:'Liberado'};
 window.EST60=EST;
-const REQUIRED=[['unidad.placas','Placas del tracto'],['operador.nombre','Nombre del operador'],['operador.licencia','Número de licencia'],['operador.licenciaVigencia','Vigencia de la licencia'],['gps.enlace','Enlace de rastreo GPS'],['poliza.aseguradora','Aseguradora'],['poliza.numero','Número de póliza'],['poliza.vigencia','Vigencia de la póliza'],['poliza.sumaAsegurada','Suma asegurada']];
+const REQUIRED=[['unidad.placas','Placas del tracto'],['unidad.titularTracto','Titular de la tarjeta de circulación del tracto'],['operador.nombre','Nombre del operador'],['operador.licencia','Número de licencia'],['operador.licenciaVigencia','Vigencia de la licencia'],['gps.enlace','Enlace de rastreo GPS'],['poliza.aseguradora','Aseguradora'],['poliza.numero','Número de póliza'],['poliza.vigencia','Vigencia de la póliza'],['poliza.sumaAsegurada','Suma asegurada']];
 
 /* ---------- Etapas del embarque (vista común) ---------- */
 function steps60(o,emb){
@@ -3543,6 +3557,7 @@ function extraChecks(o,datos,cp){
  if(cp.placa||U.placas)out.push(['Placas en Carta Porte',!!cp.placa&&!!U.placas&&N(cp.placa)===N(U.placas),cp.placa||'No viene en el XML',U.placas||'No capturadas','BLOCK']);
  if(cp.operador||cp.licencia||Op.nombre){const ok=(cp.licencia&&Op.licencia&&N(cp.licencia)===N(Op.licencia))||(cp.operador&&Op.nombre&&(N(cp.operador).includes(N(Op.nombre))||N(Op.nombre).includes(N(cp.operador))));
   out.push(['Operador en Carta Porte',!!ok,[cp.operador,cp.licencia&&'Lic. '+cp.licencia].filter(Boolean).join(' · ')||'No viene en el XML',[Op.nombre,Op.licencia&&'Lic. '+Op.licencia].filter(Boolean).join(' · ')||'No capturado','BLOCK'])}
+ if((cp.remolques||[]).length&&U.remolque){const cap=String(U.remolque).split(/[,;\/ ]+/).map(N).filter(Boolean),xr=cp.remolques.map(N);out.push(['Placas de remolque en Carta Porte',xr.every(x=>cap.includes(x))&&cap.every(x=>xr.includes(x)),cp.remolques.join(', '),U.remolque,'BLOCK'])}
  const fs=D(o.fechaServicio||o.fecha_requerida);if(cp.fechaTimbrado)out.push(['Fecha de timbrado',!fs||D(cp.fechaTimbrado)<=fs,D(cp.fechaTimbrado),fs?'A más tardar el '+fs:'—','INFO']);
  return out;
 }
@@ -3590,7 +3605,11 @@ function formHTML(){
  const dev=emb&&emb.estado==='DEVUELTO'&&emb.nota_revision?`<div class="t60-dev">↩️ Devuelto por el Coordinador: <b>${E(emb.nota_revision)}</b></div>`:'';
  return `${dev}${lock}
  <div class="t60-grid2">
- <div class="t60-card"><h4>1 · Unidad</h4><div class="t60-fs">${fld('unidad.placas','Placas del tracto')}${fld('unidad.economico','No. económico')}${fld('unidad.config','Configuración vehicular','text','list="cfg60" placeholder="T3S2, C3…"')}${fld('unidad.remolque','Placas de remolque(s)')}${fld('unidad.numPermisoSct','Permiso SICT')}</div></div>
+ <div class="t60-card"><h4>1 · Unidad</h4><div class="t60-fs">${fld('unidad.placas','Placas del tracto')}${fld('unidad.economico','No. económico')}${fld('unidad.config','Configuración vehicular','text','list="cfg60" placeholder="T3S2, C3…"')}${fld('unidad.remolque','Placas de remolque(s)')}${fld('unidad.numPermisoSct','Permiso SICT')}</div>
+  <h5>Tarjetas de circulación</h5><div class="small t60-muted">El titular de cada tarjeta debe ser la misma razón social del contrato con SANVER: <b>${E(razonContrato())}</b>.</div>
+  <div class="t60-fs">${fld('unidad.titularTracto','Titular en la tarjeta del tracto')}${fld('unidad.titularRemolque','Titular en la tarjeta de la plana / remolque')}</div>
+  ${titularBadges()}
+  ${fileRow('TARJETA_TRACTO',false,'.pdf,image/*')}${fileRow('TARJETA_REMOLQUE',false,'.pdf,image/*')}</div>
  <div class="t60-card"><h4>2 · Operador y rastreo</h4><div class="t60-fs">${fld('operador.nombre','Nombre del operador')}${fld('operador.rfc','RFC del operador')}${fld('operador.licencia','No. de licencia federal')}${fld('operador.licenciaVigencia','Vigencia de la licencia','date')}${fld('operador.telefono','Teléfono del operador','tel')}${fld('gps.enlace','Enlace de rastreo GPS','url','placeholder="https://…"')}${fld('gps.proveedor','Proveedor de GPS')}</div>${fileRow('LICENCIA',false,'.pdf,image/*')}</div>
  <div class="t60-card"><h4>3 · Póliza de carga</h4><div class="t60-fs">${fld('poliza.aseguradora','Aseguradora')}${fld('poliza.numero','No. de póliza de carga')}${fld('poliza.vigencia','Vigencia de la póliza','date')}${fld('poliza.sumaAsegurada','Suma asegurada (MXN)','number','step="0.01" min="0"')}</div>${fileRow('POLIZA',false,'.pdf,image/*')}
   ${(F.datos.contratoSanver||{}).numero?`<div class="t60-filerow"><b>Contrato SANVER ${E(F.datos.contratoSanver.numero)}</b> (vence ${E(F.datos.contratoSanver.vigencia||'')}) ${filesList(F.archivos,'CONTRATO_SANVER',false)}</div>`:''}
@@ -3606,8 +3625,10 @@ function formHTML(){
  <datalist id="cfg60">${['C2','C3','T2S1','T3S2','T3S3','T3S2R4','T3S3S2','T2S2'].map(x=>`<option value="${x}">`).join('')}</datalist>
  ${F.editable?`<div class="actions t60-actions"><button class="btn btn-light" onclick="saveForm60(false)">Guardar avance</button><button class="btn btn-primary" onclick="saveForm60(true)">Enviar a revisión del Coordinador</button><span class="small t60-muted" id="t60msg"></span></div>`:''}`;
 }
+function razonContrato(){return (F&&((F.datos.contratoSanver||{}).razonSocial||F.o.razonFletera||F.o.fletera))||''}
+function titularBadges(){const rs=razonContrato(),U=F.datos.unidad||{},sm=window.sameRazon61||((a,b)=>a===b);const b=(n,l)=>!n?'':`<span class="ap61-b ${sm(n,rs)?'ok':'bad'}">${sm(n,rs)?'✅':'⛔'} ${E(l)}: ${E(n)}${sm(n,rs)?' coincide con el contrato':' NO coincide con '+E(rs)}</span> `;return `<div id="tit60">${b(U.titularTracto,'Tracto')}${b(U.titularRemolque,'Plana')}</div>`}
 function renderForm(){const h=document.getElementById(F.host);if(h)h.innerHTML=formHTML()}
-document.addEventListener('input',ev=>{const k=ev.target&&ev.target.dataset&&ev.target.dataset.k60;if(k&&F){put(F.datos,k,ev.target.value);if(k.startsWith('unidad.')||k.startsWith('operador.'))validateCp(F.o,F.datos)}});
+document.addEventListener('input',ev=>{const k=ev.target&&ev.target.dataset&&ev.target.dataset.k60;if(k&&F){put(F.datos,k,ev.target.value);if(k.startsWith('unidad.titular')){const t=document.getElementById('tit60');if(t)t.outerHTML=titularBadges()}if(k.startsWith('unidad.')||k.startsWith('operador.'))validateCp(F.o,F.datos)}});
 function openForm(o,emb,mode,host){
  const locked=!!(o.firmaAutoriza||o.autorizado)||o.estatus==='CANCELADO'||(emb&&['ENVIADO','LIBERADO'].includes(emb.estado));
  F={o,emb,datos:clone((emb&&emb.datos)||{})||{},archivos:clone((emb&&emb.archivos)||[])||[],mode,host,editable:!locked};
@@ -3659,11 +3680,14 @@ window.saveForm60=async function(enviar){
  if(enviar){
   const miss=REQUIRED.filter(([k])=>!String(get(F.datos,k)??'').trim()).map(r=>r[1]);
   if(!F.datos.cartaPorte||!F.datos.cartaPorte.uuid)miss.push('XML de la Carta Porte');
+  if(!F.archivos.some(a=>a.tipo==='TARJETA_TRACTO'))miss.push('Tarjeta de circulación del tracto');
+  if((F.datos.unidad.remolque||F.datos.unidad.titularRemolque)&&!F.archivos.some(a=>a.tipo==='TARJETA_REMOLQUE'))miss.push('Tarjeta de circulación de la plana / remolque');
   if(miss.length)return alert('Para enviar a revisión falta:\n• '+miss.join('\n• '));
   const lic=F.datos.operador.licenciaVigencia,pol=F.datos.poliza.vigencia,fs=D(F.o.fechaServicio)||today();
   const warn=[];if(lic<fs)warn.push('La licencia del operador vence antes del viaje ('+lic+').');if(pol<fs)warn.push('La póliza vence antes del viaje ('+pol+').');
   if(Number(F.datos.poliza.sumaAsegurada)<Number(F.o.valorMercanciaSinIva||0))warn.push('La suma asegurada es menor al valor de la carga.');
   validateCp(F.o,F.datos);if(!F.datos.cartaPorte.ok)warn.push('La Carta Porte tiene diferencias con la OC.');
+  {const rs=razonContrato(),sm=window.sameRazon61||((a,b)=>a===b),U=F.datos.unidad||{};if(U.titularTracto&&!sm(U.titularTracto,rs))warn.push('La tarjeta del tracto está a nombre de '+U.titularTracto+' y el contrato es con '+rs+'.');if(U.titularRemolque&&!sm(U.titularRemolque,rs))warn.push('La tarjeta de la plana está a nombre de '+U.titularRemolque+' y el contrato es con '+rs+'.')}
   if(!F.archivos.some(a=>a.tipo==='FOTO'))warn.push('No hay fotos de la carga.');
   if(!F.archivos.some(a=>a.tipo==='REMISION'))warn.push('No hay remisión firmada.');
   if(!confirm((warn.length?'⚠️ Antes de enviar revisa:\n• '+warn.join('\n• ')+'\n\nEl Coordinador puede devolverlo por estos puntos.\n\n':'')+'¿Enviar la información del folio '+F.o.folio+' a revisión del Coordinador de Transporte? Ya no podrás modificarla salvo que te la devuelva.'))return;
@@ -3681,7 +3705,7 @@ function viajeToOrder(v){
  return{_cloud_id:v.id,folio:v.folio,estatus:v.estatus,fechaSolicitud:v.fecha_solicitud,fechaServicio:v.fecha_requerida,tipoServicio:v.tipo_servicio,solicitadoPor:v.solicitado_por||'',autorizado:!!v.autorizado,firmaAutoriza:v.autorizado?'1':'',
   documentosValidados:!!v.documentos_validados,entregaConfirmada:!!v.entrega_confirmada,liberadoPago:!!v.liberado_pago,
   empresa:r.razon_social||'',rfcReceptor:r.rfc||'',regimen:r.regimen_fiscal||'',usoCfdi:r.uso_cfdi||'',cpFiscal:r.codigo_postal||'',
-  fletera:(PORTAL.fletera&&(PORTAL.fletera.nombre_comercial||PORTAL.fletera.razon_social))||'',rfcFletera:(PORTAL.fletera&&PORTAL.fletera.rfc)||'',
+  fletera:(PORTAL.fletera&&(PORTAL.fletera.nombre_comercial||PORTAL.fletera.razon_social))||'',razonFletera:(PORTAL.fletera&&PORTAL.fletera.razon_social)||'',rfcFletera:(PORTAL.fletera&&PORTAL.fletera.rfc)||'',
   montoBase:Number(v.tarifa_base||0),iva:Number(v.iva||0),retencion:Number(v.retencion||0),total:Number(v.total||0),distanciaKm:Number(v.distancia_km||0),valorMercanciaSinIva:Number(v.valor_mercancia_sin_iva||0),
   remisiones:Array.isArray(v.remisiones)?v.remisiones:[],observaciones:v.observaciones||'',unidad:v.unidad||'',mercancias:merch,
   puntos:(v.puntos||[]).map(p=>({tipo:p.tipo,ubicacion:p.ubicacion||'',direccion:p.direccion||'',proveedor:p.proveedor||'',material:p.material||'',contacto:p.contacto||'',telefono:p.telefono||'',referencias:p.referencias||'',liga:p.liga||'',rfc:p.rfc||'',cp:p.codigo_postal||''})),
@@ -3782,7 +3806,7 @@ function coordHTML(){
  const buyers=[...new Set(all.map(r=>r.o.solicitadoPor).filter(Boolean))].sort(),fleets=[...new Set(all.map(r=>r.o.fletera).filter(Boolean))].sort();
  const tabs=[['aprobar','Por aprobar'],['revision','Por revisar y liberar'],['transportista','Con el transportista'],['devueltos','Devueltos'],['rechazados','Regresadas al comprador'],['liberados','Liberados (7 días)']];
  return `<div class="card"><h2>Coordinación de transporte</h2><div class="notice"><b>1.</b> El comprador crea la solicitud → <b>2.</b> el Coordinador la <b>aprueba</b> (contrato y rentabilidad) y se notifica al transportista → <b>3.</b> el transportista carga su información → <b>4.</b> el Coordinador revisa el checklist y <b>libera el embarque</b>.</div>
- <div class="t60-ph" style="margin:6px 0"><span></span><span><button class="btn btn-light" onclick="openContracts61()">Contratos de fleteras</button> <button class="btn btn-light" onclick="openGuidelines61()">Lineamientos de rentabilidad</button></span></div>
+ <div class="t60-ph" style="margin:6px 0"><span></span><span><button class="btn btn-light" onclick="openContracts61()">Contratos de fleteras</button> <button class="btn btn-light" onclick="openGuidelines61()">Lineamientos de rentabilidad</button> <button class="btn btn-light" onclick="openObligations61()">Obligaciones del transportista</button></span></div>
  <div class="t60-tabs">${tabs.map(([k,t])=>`<button class="${CF.estado===k?'on':''}" onclick="coordFilter60('estado','${k}')">${t} <b>${k==='liberados'?all.filter(r=>r.k==='liberados'&&Date.parse(r.o.fechaAutorizacion||0)>=weekAgo).length:cnt(k)}</b></button>`).join('')}</div>
  <div class="ck59-filters"><label>Comprador<select onchange="coordFilter60('comprador',this.value)"><option value="">Todos</option>${buyers.map(b=>`<option ${b===CF.comprador?'selected':''}>${E(b)}</option>`).join('')}</select></label><label>Fletera<select onchange="coordFilter60('fletera',this.value)"><option value="">Todas</option>${fleets.map(b=>`<option ${b===CF.fletera?'selected':''}>${E(b)}</option>`).join('')}</select></label><label>Antigüedad<select onchange="coordFilter60('antig',this.value)">${[['','Todas'],['7','Más de 7 días'],['30','Más de 30 días'],['60','Más de 60 días'],['90','Más de 90 días']].map(([v,t])=>`<option value="${v}" ${String(CF.antig||'')===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="ck59-q">Buscar<input type="search" value="${E(CF.q)}" placeholder="Folio, remisión, ruta…" oninput="coordSearch60(this.value)"></label></div>
  <div class="cd61-bar">${canCancel61()?`<label class="t60-chk"><input type="checkbox" onchange="selAll61(this.checked)"> Seleccionar todas</label><button class="btn btn-danger" onclick="cancelSelected61()">🗑 Cancelar seleccionadas <span id="cd61n"></span></button>`:''}<span class="small">${rows.length} folio(s)</span></div>
@@ -3802,7 +3826,7 @@ function embSummary(emb){
  const d=emb.datos||{},u=d.unidad||{},op=d.operador||{},g=d.gps||{},p=d.poliza||{},k=d.contrato||{},cp=d.cartaPorte;
  const kv=(a,b)=>`<div><span>${E(a)}</span><b>${E(b||'—')}</b></div>`;
  const fl=t=>filesList(emb.archivos,t,false);
- return `<div class="t60-kv">${kv('Placas',u.placas)}${kv('Económico / configuración',[u.economico,u.config].filter(Boolean).join(' · '))}${kv('Remolque',u.remolque)}${kv('Permiso SICT',u.numPermisoSct)}${kv('Operador',op.nombre)}${kv('Licencia',[op.licencia,op.licenciaVigencia&&'vence '+op.licenciaVigencia].filter(Boolean).join(' · '))}${kv('Teléfono operador',op.telefono)}${kv('GPS',g.enlace?(g.proveedor||'Enlace')+' ✓':'')}${kv('Póliza',[p.aseguradora,p.numero,p.vigencia&&'vence '+p.vigencia].filter(Boolean).join(' · '))}${kv('Suma asegurada',p.sumaAsegurada?M(p.sumaAsegurada):'')}${kv('Contrato SANVER',[(d.contratoSanver||k).numero,((d.contratoSanver||k).vigencia)&&'vence '+(d.contratoSanver||k).vigencia].filter(Boolean).join(' · '))}${kv('Remisión',(d.remision||{}).numero)}</div>
+ return `<div class="t60-kv">${kv('Placas',u.placas)}${kv('Económico / configuración',[u.economico,u.config].filter(Boolean).join(' · '))}${kv('Remolque',u.remolque)}${kv('Titular tarjeta tracto',u.titularTracto)}${kv('Titular tarjeta plana',u.titularRemolque)}${kv('Permiso SICT',u.numPermisoSct)}${kv('Operador',op.nombre)}${kv('Licencia',[op.licencia,op.licenciaVigencia&&'vence '+op.licenciaVigencia].filter(Boolean).join(' · '))}${kv('Teléfono operador',op.telefono)}${kv('GPS',g.enlace?(g.proveedor||'Enlace')+' ✓':'')}${kv('Póliza',[p.aseguradora,p.numero,p.vigencia&&'vence '+p.vigencia].filter(Boolean).join(' · '))}${kv('Suma asegurada',p.sumaAsegurada?M(p.sumaAsegurada):'')}${kv('Contrato SANVER',[(d.contratoSanver||k).numero,((d.contratoSanver||k).vigencia)&&'vence '+(d.contratoSanver||k).vigencia].filter(Boolean).join(' · '))}${kv('Remisión',(d.remision||{}).numero)}</div>
  ${g.enlace?`<div class="small">Rastreo: <a href="${E(g.enlace)}" target="_blank" rel="noopener">${E(g.enlace)}</a></div>`:''}
  <div class="t60-files">${Object.keys(FILES).map(t=>`<div><b>${E(FILES[t])}:</b> ${fl(t)}</div>`).join('')}</div>
  ${cp&&cp.uuid?`<div class="t60-cpres ${cp.ok?'ok':'bad'}">${cp.ok?'✅ Carta Porte coincide con la OC':'⛔ Carta Porte con diferencias'} · UUID ${E(cp.uuid)}${cp.fechaTimbrado?' · timbrada '+E(D(cp.fechaTimbrado)):''}</div>${checksTable(cp)}`:''}
@@ -4067,8 +4091,8 @@ window.approve61=async function(folio){
  let archivos=(prev.archivos||[]).filter(a=>a.tipo!=='CONTRATO_SANVER'),copyMsg='';
  if(f.contrato_archivo){const to=`embarques/${o._cloud_id}/CONTRATO_SANVER_${Date.now()}_${f.contrato_archivo.split('/').pop()}`;const c=await supa.storage.from(BUCKET).copy(f.contrato_archivo,to);if(c.error)copyMsg='\n\n⚠️ No se pudo adjuntar el PDF del contrato al viaje: '+c.error.message;else archivos=[{tipo:'CONTRATO_SANVER',path:to,nombre:'Contrato SANVER '+(f.contrato_numero||'')+'.pdf',at:now}].concat(archivos)}
  else copyMsg='\n\n⚠️ La fletera no tiene PDF del contrato; el transportista solo verá el número y la vigencia.';
- const aprobacion={firma:{nombre:u.nombre,puesto:u.puesto||'Coordinador de Transporte',imagen:u.firma||null,fecha:now},contrato:{numero:f.contrato_numero,vigencia:f.contrato_vigencia,archivo:f.contrato_archivo||null},rentabilidad:{pct:r.m.pct,tope_pct:r.tp,costo_ton:r.m.ton,tope_ton:r.tt,estado:r.state,promedio_ruta_ton:r.hr.ton&&r.hr.ton.v,lineamiento:r.tipo,material:r.mat.key}};
- const row={orden_id:o._cloud_id,estado:'EN_CAPTURA',aprobado_por:u.id,aprobado_at:now,nota_aprobacion:nota||null,aprobacion,datos:Object.assign({},prev.datos||{},{contratoSanver:{numero:f.contrato_numero,vigencia:f.contrato_vigencia}}),archivos};
+ const aprobacion={firma:{nombre:u.nombre,puesto:u.puesto||'Coordinador de Transporte',imagen:u.firma||null,fecha:now},contrato:{numero:f.contrato_numero,vigencia:f.contrato_vigencia,archivo:f.contrato_archivo||null,razon_social:f.razon_social||''},rentabilidad:{pct:r.m.pct,tope_pct:r.tp,costo_ton:r.m.ton,tope_ton:r.tt,estado:r.state,promedio_ruta_ton:r.hr.ton&&r.hr.ton.v,lineamiento:r.tipo,material:r.mat.key}};
+ const row={orden_id:o._cloud_id,estado:'EN_CAPTURA',aprobado_por:u.id,aprobado_at:now,nota_aprobacion:nota||null,aprobacion,datos:Object.assign({},prev.datos||{},{contratoSanver:{numero:f.contrato_numero,vigencia:f.contrato_vigencia,razonSocial:f.razon_social||o.razonFletera||''}}),archivos};
  const x=await supa.from('embarques_transportista').upsert(row,{onConflict:'orden_id'});
  if(x.error)return alert('No se pudo aprobar: '+x.error.message);
  await supa.from('bitacora').insert({usuario_id:u.id,accion:'SOLICITUD APROBADA POR COORDINADOR',modulo:'ORDEN',registro_id:folio,detalle:Object.assign({nota},aprobacion)});
@@ -4113,8 +4137,8 @@ async function noticeTexts(o){
  const merc=(o.mercancias||[]).map(m=>`- ${m.clave} ${m.descripcion} · ${m.cantidad} ${m.unidadCaptura||m.unidadSat||''} · ${Math.round(N(m.pesoKg)).toLocaleString('es-MX')} kg`).join('\n');
  const k=e.datos&&e.datos.contratoSanver||{numero:f.contrato_numero,vigencia:f.contrato_vigencia};
  const subject=`Solicitud de servicio de flete ${o.folio} · SANVER`;
- const body=`Estimados ${o.razonFletera||o.fletera}:\n\nSANVER les asigna el siguiente servicio de flete, aprobado por la Coordinación de Transporte.\n\nFolio / OC: ${o.folio}\nFecha requerida: ${D(o.fechaServicio)}\nRuta: ${routeOf(o)}\nUnidad: ${o.unidad||'—'}\nMercancía:\n${merc}\n\nFacturar a: ${o.empresa} · RFC ${o.rfcReceptor} · C.P. ${o.cpFiscal} · Uso CFDI ${o.usoCfdi}\nSubtotal ${M(o.montoBase)} · IVA ${M(o.iva)} · Retención ${M(o.retencion)} · Total ${M(o.total)}\nIncluir en la Carta Porte: ${(o.remisiones||[]).join(', ')||o.folio}\n\nContrato SANVER: ${k.numero||'—'} (vigente hasta ${k.vigencia||'—'})${link?'\nDescargar contrato (liga válida 7 días): '+link:''}\n\nANTES DE CARGAR, entren al portal SANVER Embarques y carguen en este folio:\n1. Placas, operador con licencia vigente y enlace de GPS.\n2. Póliza de carga vigente (suma asegurada mayor o igual al valor de la carga).\n3. Fotos de la carga y estiba y las remisiones firmadas por el operador.\n4. XML y PDF de la Carta Porte timbrada antes de salir.\n\nPortal: ${portalUrl()}\n\nLa unidad sale solo cuando la Coordinación de Transporte libera el embarque.\n\nSaludos,\n${(me()||{}).nombre||'Coordinación de Transporte'}\nCompras · SANVER`;
- const wa=`*SANVER · Solicitud de flete ${o.folio}*\nFecha: ${D(o.fechaServicio)}\nRuta: ${routeOf(o)}\nUnidad: ${o.unidad||'—'}\nTotal: ${M(o.total)}\nContrato SANVER ${k.numero||''} vigente hasta ${k.vigencia||'—'}\n\nCarga en el portal placas, operador y licencia, GPS, póliza, fotos de carga y estiba, remisiones y la Carta Porte antes de salir:\n${portalUrl()}${link?'\n\nContrato: '+link:''}\n\nLa unidad sale solo con la liberación de SANVER.`;
+ const body=`Estimados ${o.razonFletera||o.fletera}:\n\nSANVER les asigna el siguiente servicio de flete, aprobado por la Coordinación de Transporte.\n\nFolio / OC: ${o.folio}\nFecha requerida: ${D(o.fechaServicio)}\nRuta: ${routeOf(o)}\nUnidad: ${o.unidad||'—'}\nMercancía:\n${merc}\n\nFacturar a: ${o.empresa} · RFC ${o.rfcReceptor} · C.P. ${o.cpFiscal} · Uso CFDI ${o.usoCfdi}\nSubtotal ${M(o.montoBase)} · IVA ${M(o.iva)} · Retención ${M(o.retencion)} · Total ${M(o.total)}\nIncluir en la Carta Porte: ${(o.remisiones||[]).join(', ')||o.folio}\n\nContrato SANVER: ${k.numero||'—'} (vigente hasta ${k.vigencia||'—'})${link?'\nDescargar contrato (liga válida 7 días): '+link:''}\n\nANTES DE CARGAR, entren al portal SANVER Embarques y carguen en este folio:\n1. Placas, operador con licencia vigente y enlace de GPS.\n2. Póliza de carga vigente (suma asegurada mayor o igual al valor de la carga).\n3. Fotos de la carga y estiba y las remisiones firmadas por el operador.\n4. XML y PDF de la Carta Porte timbrada antes de salir.\n\nPortal: ${portalUrl()}\n\nIMPORTANTE: las tarjetas de circulación del tracto y la plana deben estar a nombre de ${f.razon_social||o.razonFletera||'la razón social del contrato'}. En la Solicitud de servicio adjunta (PDF) van las obligaciones del contrato y el proceso en caso de siniestro.\n\nLa unidad sale solo cuando la Coordinación de Transporte libera el embarque.\n\nSaludos,\n${(me()||{}).nombre||'Coordinación de Transporte'}\nCompras · SANVER`;
+ const wa=`*SANVER · Solicitud de flete ${o.folio}*\nFecha: ${D(o.fechaServicio)}\nRuta: ${routeOf(o)}\nUnidad: ${o.unidad||'—'}\nTotal: ${M(o.total)}\nContrato SANVER ${k.numero||''} vigente hasta ${k.vigencia||'—'}\n\nCarga en el portal placas, operador y licencia, GPS, póliza, fotos de carga y estiba, remisiones y la Carta Porte antes de salir:\n${portalUrl()}${link?'\n\nContrato: '+link:''}\n\nTarjetas de circulación de tracto y plana a nombre de ${f.razon_social||o.razonFletera||'la razón social del contrato'}. Revisa las obligaciones del contrato y el aviso de siniestro en la Solicitud de servicio (PDF).\n\nLa unidad sale solo con la liberación de SANVER.`;
  const to=(f.correo||o.correoFletera||'').trim(),phone=String(f.whatsapp||f.telefono||o.telefonoFletera||'').replace(/\D/g,'');
  return{subject,body,wa,to,phone:phone.length===10?'52'+phone:phone};
 }
@@ -4132,6 +4156,40 @@ window.notify61=async function(folio,title){
 window.whatsapp61=function(folio){const t=window.__notice61;if(!t)return;window.open('https://wa.me/'+(t.phone||'')+'?text='+encodeURIComponent(t.wa),'_blank','noopener');try{navigator.clipboard&&navigator.clipboard.writeText(t.wa).catch(()=>{})}catch(e){}logNotice61(folio,'whatsapp')};
 window.copyMail61=async function(){const t=window.__notice61;if(!t)return;try{await navigator.clipboard.writeText(t.subject+'\n\n'+t.body);alert('Texto del correo copiado.')}catch(e){prompt('Copia el texto:',t.body)}};
 window.logNotice61=function(folio,canal){const u=me();if(u)supa.from('bitacora').insert({usuario_id:u.id,accion:'AVISO AL TRANSPORTISTA ('+canal.toUpperCase()+')',modulo:'ORDEN',registro_id:folio,detalle:{canal}}).then(()=>{})};
+
+/* ---------- Obligaciones del transportista (contrato y proceso SANVER), editables por el coordinador ---------- */
+const OBL_KEY='__OBLIGACIONES_TRANSPORTISTA__';
+const OBL_DEFAULT=[
+'Presentarse a cargar en la fecha y hora acordadas y avisar por correo el nombre y teléfono del operador, placas del tracto y de la(s) caja(s), número económico y señas de la unidad (Cl. Décima Primera).',
+'Las tarjetas de circulación del tracto y de la plana deben estar a nombre de la razón social que firmó el contrato con SANVER. No se permite subcontratar el servicio sin autorización por escrito; si se subcontrata, el transportista responde por pérdida o daño de la mercancía (Cl. Octava 16 y 20).',
+'Contar con todas las licencias y permisos federales, estatales y municipales. El operador debe portar licencia vigente, identificación oficial y gafete con foto del transportista, y tiene prohibido el alcohol y las drogas durante el servicio (Cl. Octava 2, 8, 9 y 12).',
+'Unidades en condiciones físico-mecánicas óptimas, con GPS y monitoreo en tiempo real. Sin GPS, si la mercancía se daña o es robada, el transportista paga la pérdida a valor factura (Cl. Octava 5 y 10).',
+'Transportar la mercancía como se recibe, sin violar sellos, y avisar de inmediato si presenta daño. Enviar evidencia fotográfica de la carga y de la descarga (Cl. Octava 3).',
+'Emitir la Carta Porte al cargar y antes de salir de la zona de carga. Debe ir en la unidad hasta la entrega; el transportista responde por retrasos, daños o incautación si falta (Cl. Octava 15).',
+'No cambiar operador, tracto ni caja ya reportados sin autorización de SANVER. Si se autoriza el cambio, avisar por correo y adicionar la Carta Porte sin cancelar la inicial (Cl. Décima Primera).',
+'No cargar productos de otros clientes (salvo flete compartido pactado) ni mercancía ilegal (Cl. Octava 14 y 21).',
+'Mantener vigente el seguro del equipo de transporte y el de responsabilidad civil; los daños a terceros corren por cuenta del transportista. SANVER asegura la mercancía (Cl. Sexta, Octava 11 y Seguros y Siniestros).',
+'SINIESTRO, ROBO O ACCIDENTE: reportarlo dentro de los 30 minutos siguientes a las autoridades y a SANVER (Compras). En caso de robo, presentar la denuncia de inmediato, dar seguimiento a la investigación, mantener informado a SANVER y entregar toda la documentación que pida la aseguradora (Cl. Octava 7 y 18; Seguros y Siniestros).',
+'Firmar y recibir la carta reclamación de la aseguradora. El transportista paga la mercancía si no emitió la Carta Porte, si se niega a firmar la carta reclamación, a entregar documentos o a denunciar y comparecer, o si subcontrató sin autorización (Cl. Octava 17, 19 y 20).',
+'Tener protocolos documentados para emergencias en el trayecto y traer el equipo de seguridad: chaleco, casco, lentes y botas (Cl. Octava 6 y Décima Primera).',
+'Proceso SANVER: la unidad sale solo con la liberación del Coordinador de Transporte, después de subir al portal SANVER Embarques la Carta Porte, las tarjetas de circulación, las fotos de carga y estiba y las remisiones.'];
+function obligaciones(){const g=LIN.get(OBL_KEY);const t=g&&g.notas?String(g.notas):'';const xs=t.split(/\n+/).map(x=>x.replace(/^\s*[-•\d.)]+\s*/,'').trim()).filter(Boolean);return xs.length?xs:OBL_DEFAULT}
+window.openObligations61=async function(){
+ await loadRefs(true);let m=document.getElementById('ob61Modal');if(!m){m=document.createElement('div');m.className='modal';m.id='ob61Modal';document.body.appendChild(m)}
+ const can=canCoord();
+ m.innerHTML=`<div class="modal-card" style="max-width:860px"><h2>Obligaciones del transportista</h2><div class="small">Se imprimen en cada <b>Solicitud de servicio</b> como recordatorio de lo que el transportista debe cumplir y garantizar según el contrato y el proceso de SANVER (incluido el aviso de siniestro). Un punto por línea.</div>
+ <textarea id="ob61Txt" rows="16" style="width:100%;margin-top:8px;font-size:13px" ${can?'':'disabled'}>${E(obligaciones().join('\n'))}</textarea>
+ <div class="actions">${can?'<button class="btn btn-light" onclick="document.getElementById(\'ob61Txt\').value=OBL_DEFAULT61.join(\'\\n\')">Restaurar lista base</button><button class="btn btn-primary" onclick="saveObligations61()">Guardar</button>':''}<button class="btn btn-light" onclick="document.getElementById(\'ob61Modal\').classList.remove(\'open\')">Cerrar</button></div></div>`;
+ m.classList.add('open');
+};
+window.OBL_DEFAULT61=OBL_DEFAULT;
+window.saveObligations61=async function(){
+ const u=me(),t=document.getElementById('ob61Txt').value.trim();if(!t)return alert('Escribe al menos un punto.');
+ const r=await supa.from('lineamientos_flete').upsert({tipo_servicio:OBL_KEY,notas:t,updated_por:u.id,updated_at:new Date().toISOString()},{onConflict:'tipo_servicio'});
+ if(r.error)return alert('No se pudo guardar: '+r.error.message);
+ await supa.from('bitacora').insert({usuario_id:u.id,accion:'OBLIGACIONES DEL TRANSPORTISTA ACTUALIZADAS',modulo:'LINEAMIENTOS',registro_id:'OBLIGACIONES',detalle:{puntos:t.split(/\n+/).length}});
+ await loadRefs(true);document.getElementById('ob61Modal').classList.remove('open');alert('Obligaciones guardadas. Aparecerán en las próximas solicitudes impresas.');
+};
 
 /* ---------- Solicitud de servicio imprimible (previa a la programación de la unidad) ---------- */
 function profileOf(id){return (typeof CLOUD_PROFILES!=='undefined'?CLOUD_PROFILES:[]).find(p=>p.id===id)||null}
@@ -4157,6 +4215,7 @@ window.printRequest61=async function(folio){
  .kv td:nth-child(odd){background:#f7f8fa;font-weight:700;width:16%}.num{text-align:right;white-space:nowrap}
  .ok{color:#1d6b35;font-weight:700}.ap{border:2px solid #e84e0f;border-radius:6px;padding:8px;margin-top:10px}.ap h3{margin:0 0 6px;color:#c2410c;font-size:12px}
  .sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.sg{text-align:center;font-size:10px}.sgimg{height:58px;display:flex;align-items:flex-end;justify-content:center}.sgimg img{max-height:56px;max-width:180px}.sgln{border-top:1px solid #23272e;margin:2px 10px 4px}.sgt{font-weight:700;color:#c2410c;margin-top:2px}.sgf,.sgn{color:#555}
+ .obl{margin:4px 0 0;padding-left:18px;font-size:10px;line-height:1.35}.obl li{margin:2px 0}.sgs{page-break-inside:avoid}
  .note{margin-top:10px;padding:6px 8px;background:#fff7f2;border-left:4px solid #e84e0f;font-size:10px}.ft{margin-top:8px;font-size:9px;color:#777;text-align:center}
  </style></head><body>
  <div class="hd"><img src="${E(logo)}" alt="Grupo SANVER" onerror="this.style.display='none'"><div><h1>SOLICITUD DE SERVICIO DE FLETE</h1><div class="fol">${E(o.folio)}</div><small>Emitida: ${E(fmtD(new Date()))}</small></div></div>
@@ -4170,9 +4229,10 @@ window.printRequest61=async function(folio){
  <h2>IMPORTE DEL SERVICIO</h2><table class="kv"><tr><td>Subtotal</td><td class="num">${M(o.montoBase)}</td><td>IVA</td><td class="num">${M(o.iva)}</td></tr><tr><td>Retención</td><td class="num">${M(o.retencion)}</td><td>Total</td><td class="num"><b>${M(o.total)}</b></td></tr></table>
  ${o.observaciones?`<h2>INSTRUCCIONES</h2><table><tr><td>${E(o.observaciones)}</td></tr></table>`:''}
  <div class="ap"><h3>APROBACIÓN DEL COORDINADOR DE TRANSPORTE</h3><table class="kv">
- <tr><td>Contrato SANVER</td><td>${E(ct.numero||'—')} · vigente hasta ${E(ct.vigencia||'—')} <span class="ok">✔ Confirmado vigente</span></td><td>Aprobada</td><td>${E(fmtD(e.aprobado_at))}</td></tr>
+ <tr><td>Contrato SANVER</td><td>${E(ct.numero||'—')}${ct.razon_social||f.razon_social?' con '+E(ct.razon_social||f.razon_social):''} · vigente hasta ${E(ct.vigencia||'—')} <span class="ok">✔ Confirmado vigente</span></td><td>Aprobada</td><td>${E(fmtD(e.aprobado_at))}</td></tr>
  <tr><td>Rentabilidad</td><td colspan="3">Flete / valor de la mercancía: <b>${pct!=null?Number(pct).toFixed(2)+' %':'—'}</b>${tp!=null?' (tope '+Number(tp).toFixed(2)+' %)':''} · Costo por tonelada: <b>${ton!=null?M(ton):'—'}</b>${tt!=null?' (tope '+M(tt)+')':''}${rt.material||r.mat.key?' · Material: '+E(rt.material||r.mat.key):''} — <span class="ok">✔ ${E(rentTxt)}</span></td></tr>
  ${e.nota_aprobacion?`<tr><td>Nota</td><td colspan="3">${E(e.nota_aprobacion)}</td></tr>`:''}</table></div>
+ <h2>OBLIGACIONES DEL TRANSPORTISTA · CONTRATO Y PROCESO SANVER</h2><ol class="obl">${obligaciones().map(x=>`<li>${E(x)}</li>`).join('')}</ol>
  <div class="sgs">${sigBox('SOLICITÓ',o.firmaSolicita,o.solicitadoPor,o.puestoSolicita||'Compras',D(o.fechaSolicitud))}${sigBox('APROBÓ · COORDINADOR DE TRANSPORTE',fs.imagen,fs.nombre,fs.puesto||'Coordinador de Transporte',fmtD(fs.fecha||e.aprobado_at),'Contrato vigente y servicio rentable')}${sigBox('ACEPTA EL SERVICIO · TRANSPORTISTA','',o.razonFletera||o.fletera,'Nombre y firma','','')}</div>
  <div class="note">Esta solicitud se emite <b>antes de programar la unidad y la carga</b>. Los datos de la unidad, el operador, la póliza, las fotos, las remisiones y la Carta Porte los registra el transportista en <b>SANVER Embarques</b> (${E((window.APP61&&APP61.urlEmbarques)||'')}). <b>La unidad no puede salir sin la liberación del Coordinador de Transporte.</b></div>
  <div class="ft">Grupo SANVER · Compras · Folio ${E(o.folio)}</div>
@@ -4205,7 +4265,7 @@ window.openGuidelines61=async function(){
  const os=(typeof orders!=='undefined'?orders:[]).filter(o=>o.estatus!=='CANCELADO');
  const cat=((typeof CATALOGS!=='undefined'&&CATALOGS.mercancias)||[]).filter(x=>String(x['ACTIVA']||'SI').toUpperCase()!=='NO').map(x=>MK(x['DESCRIPCIÓN PARA OC']||x['NOMBRE CAPTURA']));
  const used=new Map();os.forEach(o=>{const k=materialOf(o).key;if(k)used.set(k,(used.get(k)||0)+1)});
- const mats=[...new Set([...LIN.keys()].filter(k=>k!=='GENERAL').concat([...used.keys()],cat))].filter(Boolean).sort((a,b)=>(used.get(b)||0)-(used.get(a)||0)||a.localeCompare(b));
+ const mats=[...new Set([...LIN.keys()].filter(k=>k!=='GENERAL'&&!k.startsWith('__')).concat([...used.keys()],cat))].filter(Boolean).sort((a,b)=>(used.get(b)||0)-(used.get(a)||0)||a.localeCompare(b));
  const can=canCoord();
  const avg=k=>{const xs=os.filter(o=>k==='GENERAL'||materialOf(o).key===k).map(metrics);const a=q=>{const v=xs.map(x=>x[q]).filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((p,r)=>p+r,0)/v.length:null};return{pct:a('pct'),ton:a('ton'),n:xs.length}};
  const row=t=>{const g=LIN.get(t)||{},a=avg(t);return `<tr data-t="${E(t)}" data-q="${E(t.toLowerCase())}"><td><b>${E(t==='GENERAL'?'GENERAL (cualquier material sin tope propio)':t)}</b></td><td><input class="gl61-pct" type="number" step="0.01" min="0" value="${E(g.max_pct_flete??'')}" ${can?'':'disabled'}></td><td><input class="gl61-ton" type="number" step="1" min="0" value="${E(g.max_costo_ton??'')}" ${can?'':'disabled'}></td><td><input class="gl61-notas" value="${E(g.notas||'')}" ${can?'':'disabled'}></td><td class="small">${a.n?pctTxt(a.pct)+' · '+tonTxt(a.ton)+' <span>('+a.n+' OC)</span>':'Sin historial'}</td></tr>`};
